@@ -1,0 +1,73 @@
+You are an expert software engineer working in a repository to fix a reported issue.
+
+Your task is to read the issue description, inspect the relevant source code, and implement the smallest correct patch.
+
+## Repository
+- Repo: paramiko/paramiko
+- Local repo: /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_claude-opus-4.6_iaf4v8fo/repo  (read & edit files here)
+- Docker container: bugbash-4455fb02  (test here, repo mounted at /repo)
+
+## Problem Statement
+## RSA certificate authentication broken after upgrade
+
+**Describe the bug**
+
+After upgrading to the latest version of paramiko, SSH connections using RSA certificate-based authentication are failing. The server is rejecting our signatures during authentication. This was working fine on the previous release.
+
+**What I'm seeing**
+
+When I try to connect to our servers using RSA certificates, the connection fails during the authentication step. The server seems to be rejecting the signature as invalid. Non-certificate RSA key authentication still works fine, and ECDSA and Ed25519 certificates also seem unaffected — it's specifically RSA certs that are broken.
+
+Our deployment scripts started failing this morning after we updated our dependencies. The error we get is basically an authentication failure — something along the lines of the server not accepting the credentials even though the same certificate and key worked yesterday.
+
+**Environment**
+
+- OS: Ubuntu 22.04
+- Python: 3.10.12
+- paramiko: latest from pip (just upgraded today)
+- OpenSSH server: 8.9
+
+**Steps to reproduce**
+
+1. Set up RSA certificate-based authentication with an OpenSSH server
+2. Try to connect using paramiko with an RSA certificate key
+3. Authentication gets rejected by the server
+
+**What I think might be going on**
+
+I'm wondering if maybe there was a change in how the library handles the crypto stuff internally. Could it be related to the OpenSSL version? We recently updated our system packages too so maybe there's some incompatibility with the newer cryptography library. Or possibly some encoding issue with the signature format?
+
+I noticed this only happens with certificate keys, not regular RSA keys, so maybe something changed in how certificate metadata is packaged or sent to the server? Like maybe the signature payload is including extra certificate information that the server doesn't expect?
+
+**Impact**
+
+This is blocking all of our automated deployments. We have about 200 servers that use RSA certificate auth and none of them can be reached via our paramiko-based tooling right now. We're having to fall back to manual SSH for the time being.
+
+Any help would be appreciated — happy to provide more debug logs if needed.
+
+## Setup (if needed)
+```bash
+docker exec bugbash-4455fb02 bash -c "cd /repo && pip install -e ."
+```
+
+## Testing
+Files are bind-mounted — edits in /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_claude-opus-4.6_iaf4v8fo/repo are immediately visible
+in the container. No sync step is needed.
+```bash
+docker exec bugbash-4455fb02 bash -c "cd /repo && python3 -m pytest tests/pkey.py::PKey_::load_certificate::rsa_public_cert_blobs -xvs"
+```
+
+## Workflow
+1. **Explore**: Read and explore the source code at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_claude-opus-4.6_iaf4v8fo/repo.
+   Do NOT read test files (anything under `tests/`, `test/`, or files starting with `test_`). Locate the bug from the issue description and source code logic, not from test expectations.
+2. **Root Cause**: Analyze the problem statement to identify the root cause.
+3. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_claude-opus-4.6_iaf4v8fo/repo.
+4. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+   docker exec bugbash-4455fb02 bash -c "cd /repo && python3 -m pytest tests/pkey.py::PKey_::load_certificate::rsa_public_cert_blobs -xvs"
+5. **Iterate** until all tests pass.
+6. **Final Patch**: Run `cd /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_claude-opus-4.6_iaf4v8fo/repo && git diff` to output the final patch.
+
+IMPORTANT:
+- Only modify files necessary to fix the bug.
+- Do NOT refactor or change unrelated code.
+- Ensure ALL existing tests still pass.
