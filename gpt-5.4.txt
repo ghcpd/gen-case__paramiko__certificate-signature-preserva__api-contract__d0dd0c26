@@ -1,0 +1,1569 @@
+# 🤖 Copilot CLI Session
+
+> [!NOTE]
+> - **Session ID:** `4e1d9595-3ed9-41b4-9370-f83d554dd8a8`  
+> - **Started:** 4/27/2026, 10:32:53 AM  
+> - **Duration:** 1m 41s  
+> - **Exported:** 4/27/2026, 10:34:34 AM  
+
+---
+
+<sub>⏱️ 1s</sub>
+
+### 👤 User
+
+Read the file /tmp/prompt_42c116c9.txt for your full task instructions. Follow them precisely.
+
+---
+
+<sub>⏱️ 8s</sub>
+
+### 💬 Copilot
+
+I’m pulling in the task brief first, then I’ll inspect the relevant code and make the requested change end-to-end.
+
+---
+
+<sub>⏱️ 8s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/prompt_42c116c9.txt.**
+
+/tmp/prompt_42c116c9.txt
+
+<details>
+<summary>74 lines</summary>
+
+````
+1. You are an expert software engineer working in a repository to fix a reported issue.
+2. 
+3. Your task is to read the issue description, inspect the relevant source code, and implement the smallest correct patch.
+4. 
+5. ## Repository
+6. - Repo: paramiko/paramiko
+7. - Local repo: /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo  (read & edit files here)
+8. - Docker container: bugbash-cfc45633  (test here, repo mounted at /repo)
+9. 
+10. ## Problem Statement
+11. ## RSA certificate authentication broken after upgrade
+12. 
+13. **Describe the bug**
+14. 
+15. After upgrading to the latest version of paramiko, SSH connections using RSA certificate-based authentication are failing. The server is rejecting our signatures during authentication. This was working fine on the previous release.
+16. 
+17. **What I'm seeing**
+18. 
+19. When I try to connect to our servers using RSA certificates, the connection fails during the authentication step. The server seems to be rejecting the signature as invalid. Non-certificate RSA key authentication still works fine, and ECDSA and Ed25519 certificates also seem unaffected — it's specifically RSA certs that are broken.
+20. 
+21. Our deployment scripts started failing this morning after we updated our dependencies. The error we get is basically an authentication failure — something along the lines of the server not accepting the credentials even though the same certificate and key worked yesterday.
+22. 
+23. **Environment**
+24. 
+25. - OS: Ubuntu 22.04
+26. - Python: 3.10.12
+27. - paramiko: latest from pip (just upgraded today)
+28. - OpenSSH server: 8.9
+29. 
+30. **Steps to reproduce**
+31. 
+32. 1. Set up RSA certificate-based authentication with an OpenSSH server
+33. 2. Try to connect using paramiko with an RSA certificate key
+34. 3. Authentication gets rejected by the server
+35. 
+36. **What I think might be going on**
+37. 
+38. I'm wondering if maybe there was a change in how the library handles the crypto stuff internally. Could it be related to the OpenSSL version? We recently updated our system packages too so maybe there's some incompatibility with the newer cryptography library. Or possibly some encoding issue with the signature format?
+39. 
+40. I noticed this only happens with certificate keys, not regular RSA keys, so maybe something changed in how certificate metadata is packaged or sent to the server? Like maybe the signature payload is including extra certificate information that the server doesn't expect?
+41. 
+42. **Impact**
+43. 
+44. This is blocking all of our automated deployments. We have about 200 servers that use RSA certificate auth and none of them can be reached via our paramiko-based tooling right now. We're having to fall back to manual SSH for the time being.
+45. 
+46. Any help would be appreciated — happy to provide more debug logs if needed.
+47. 
+48. ## Setup (if needed)
+49. ```bash
+50. docker exec bugbash-cfc45633 bash -c "cd /repo && pip install -e ."
+51. ```
+52. 
+53. ## Testing
+54. Files are bind-mounted — edits in /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo are immediately visible
+55. in the container. No sync step is needed.
+56. ```bash
+57. docker exec bugbash-cfc45633 bash -c "cd /repo && python3 -m pytest tests/pkey.py::PKey_::load_certificate::rsa_public_cert_blobs -xvs"
+58. ```
+59. 
+60. ## Workflow
+61. 1. **Explore**: Read and explore the source code at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo.
+62.    Do NOT read test files (anything under `tests/`, `test/`, or files starting with `test_`). Locate the bug from the issue description and source code logic, not from test expectations.
+63. 2. **Root Cause**: Analyze the problem statement to identify the root cause.
+64. 3. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo.
+65. 4. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+66.    docker exec bugbash-cfc45633 bash -c "cd /repo && python3 -m pytest tests/pkey.py::PKey_::load_certificate::rsa_public_cert_blobs -xvs"
+67. 5. **Iterate** until all tests pass.
+68. 6. **Final Patch**: Run `cd /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo && git diff` to output the final patch.
+69. 
+70. IMPORTANT:
+71. - Only modify files necessary to fix the bug.
+72. - Do NOT refactor or change unrelated code.
+73. - Ensure ALL existing tests still pass.
+74.
+````
+
+</details>
+
+
+---
+
+<sub>⏱️ 15s</sub>
+
+### 💬 Copilot
+
+I’ve got the brief. Next I’m tracing the RSA cert signing path in the library and checking the current behavior in the container so I can make a minimal fix.
+
+---
+
+<sub>⏱️ 15s</sub>
+
+### ✅ `rg`
+
+**certificate|cert|sign_ssh_data|rsa-sha|ssh-rsa**
+
+"certificate|cert|sign_ssh_data|rsa-sha|ssh-rsa" in *.py (paramiko)
+
+<details>
+<summary>6 matches</summary>
+
+```
+Output too large to read at once (26.4 KB). Saved to: /tmp/copilot-tool-output-1777285988355-nqk5mb.txt
+Consider using tools like grep (for searching), head/tail (for viewing start/end), view with view_range (for specific sections), or jq (for JSON) to examine portions of the output.
+
+Preview (first 500 chars):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/server.py:257:                 if you develop your own SSH server with paramiko for a certain
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/server.py:289:                 if you develop your own SSH server with paramiko for a certain
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contr
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 18s</sub>
+
+### ✅ `bash`
+
+**Run targeted baseline pytest in container**
+
+$ docker exec bugbash-cfc45633 bash -lc 'cd /repo && python3 -m pytest tests/pkey.py::PKey_::load_certificate::rsa_public_cert_blobs -xvs'
+
+<details>
+<summary>58 lines</summary>
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.9.25, pytest-8.4.2, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /repo
+configfile: pytest.ini
+plugins: xdist-3.8.0, relaxed-2.0.2
+collecting ... collected 1 item
+
+PKey 
+
+    load certificate
+
+        rsa public cert blobs
+
+=================================== FAILURES ===================================
+_________________ PKey_.load_certificate.rsa_public_cert_blobs _________________
+
+self = <tests.pkey.PKey_.load_certificate object at 0x7dc37491e3d0>
+
+    def rsa_public_cert_blobs(self):
+        # Data to test signing with (arbitrary)
+        data = b"ice weasels"
+        # Load key w/o cert at first (so avoiding .from_path)
+        key = RSAKey.from_private_key_file(_support("rsa.key"))
+        assert key.public_blob is None
+        # Sign regular-style (using, arbitrarily, SHA2)
+        msg = key.sign_ssh_data(data, "rsa-sha2-256")
+        msg.rewind()
+        assert "rsa-sha2-256" == msg.get_text()
+        signed = msg.get_binary()  # for comparison later
+    
+        # Load cert and inspect its internals
+        key.load_certificate(_support("rsa.key-cert.pub"))
+        assert key.public_blob is not None
+        assert key.public_blob.key_type == "ssh-rsa-cert-v01@openssh.com"
+        assert key.public_blob.comment == "test_rsa.key.pub"
+        msg = Message(key.public_blob.key_blob)
+        # cert type
+        assert msg.get_text() == "ssh-rsa-cert-v01@openssh.com"
+        # nonce
+        msg.get_string()
+        # public numbers
+        assert msg.get_mpint() == key.public_numbers.e
+        assert msg.get_mpint() == key.public_numbers.n
+        # serial number
+        assert msg.get_int64() == 1234
+        # TODO: whoever wrote the OG tests didn't care about the remaining
+        # fields from
+        # https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.certkeys
+        # so neither do I, for now...
+    
+        # Sign cert-style (still SHA256 - so this actually does almost
+        # exactly the same thing under the hood as the previous sign)
+        msg = key.sign_ssh_data(data, "rsa-sha2-256-cert-v01@openssh.com")
+        msg.rewind()
+>       assert "rsa-sha2-256" == msg.get_text()
+E       AssertionError: assert 'rsa-sha2-256' == 'rsa-sha2-256...1@openssh.com'
+E         
+E         - rsa-sha2-256-cert-v01@openssh.com
+E         + rsa-sha2-256
+
+tests/pkey.py:153: AssertionError
+=========================== short test summary info ============================
+FAILED tests/pkey.py::PKey_::load_certificate::rsa_public_cert_blobs - Assert...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+============================== 1 failed in 0.09s ===============================
+<exited with exit code 1>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 29s</sub>
+
+### ✅ `rg`
+
+**def sign_ssh_data|sign_ssh_data\(|algorithm|public_blob|cert-v01@openssh.com**
+
+"def sign_ssh_data|sign_ssh_data\(|algorithm|public_blob|cert-v01@openssh.com" in *.py (paramiko)
+
+<details>
+<summary>6 matches</summary>
+
+```
+Output too large to read at once (32.8 KB). Saved to: /tmp/copilot-tool-output-1777286002571-17d914.txt
+Consider using tools like grep (for searching), head/tail (for viewing start/end), view with view_range (for specific sections), or jq (for JSON) to examine portions of the output.
+
+Preview (first 500 chars):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:239:        disabled_algorithms=None,
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:317:        :param dict disabled_algorithms:
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:323:            functionality,
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 29s</sub>
+
+### ✅ `glob`
+
+**paramiko/*key*.py**
+
+"paramiko/*key*.py"
+
+```
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ed25519key.py
+```
+
+
+---
+
+<sub>⏱️ 36s</sub>
+
+### 💬 Copilot
+
+The failure is already pointing at the wire-format algorithm name, so I’m narrowing to the RSA signing implementation and certificate metadata handling now.
+
+---
+
+<sub>⏱️ 36s</sub>
+
+### ✅ `rg`
+
+**def sign_ssh_data|def verify_ssh_sig|algorithm|cert-v01@openssh.com|public_blob**
+
+"def sign_ssh_data|def verify_ssh_sig|algorithm|cert-v01@openssh.com|public_blob" (paramiko/rsakey.py, paramiko/pkey.py, paramiko/agent.py, paramiko/auth_handler.py, paramiko/transport.py)
+
+<details>
+<summary>6 matches</summary>
+
+```
+Output too large to read at once (28.3 KB). Saved to: /tmp/copilot-tool-output-1777286009462-sqxpx5.txt
+Consider using tools like grep (for searching), head/tail (for viewing start/end), view with view_range (for specific sections), or jq (for JSON) to examine portions of the output.
+
+Preview (first 500 chars):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:34:    algorithms,
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:128:# TripleDES is moving from `cryptography.hazmat.primitives.ciphers.algorithms`
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:12
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 36s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py.**
+
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py (lines 1-260)
+
+<details>
+<summary>229 lines</summary>
+
+```
+1. # Copyright (C) 2003-2007  Robey Pointer <robeypointer@gmail.com>
+2. #
+3. # This file is part of paramiko.
+4. #
+5. # Paramiko is free software; you can redistribute it and/or modify it under the
+6. # terms of the GNU Lesser General Public License as published by the Free
+7. # Software Foundation; either version 2.1 of the License, or (at your option)
+8. # any later version.
+9. #
+10. # Paramiko is distributed in the hope that it will be useful, but WITHOUT ANY
+11. # WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+12. # A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more
+13. # details.
+14. #
+15. # You should have received a copy of the GNU Lesser General Public License
+16. # along with Paramiko; if not, write to the Free Software Foundation, Inc.,
+17. # 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA.
+18. 
+19. """
+20. RSA keys.
+21. """
+22. 
+23. from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+24. from cryptography.hazmat.backends import default_backend
+25. from cryptography.hazmat.primitives import hashes, serialization
+26. from cryptography.hazmat.primitives.asymmetric import rsa, padding
+27. 
+28. from paramiko.message import Message
+29. from paramiko.pkey import PKey
+30. from paramiko.ssh_exception import SSHException
+31. 
+32. 
+33. class RSAKey(PKey):
+34.     """
+35.     Representation of an RSA key which can be used to sign and verify SSH2
+36.     data.
+37.     """
+38. 
+39.     name = "ssh-rsa"
+40.     HASHES = {
+41.         "ssh-rsa": hashes.SHA1,
+42.         "ssh-rsa-cert-v01@openssh.com": hashes.SHA1,
+43.         "rsa-sha2-256": hashes.SHA256,
+44.         "rsa-sha2-256-cert-v01@openssh.com": hashes.SHA256,
+45.         "rsa-sha2-512": hashes.SHA512,
+46.         "rsa-sha2-512-cert-v01@openssh.com": hashes.SHA512,
+47.     }
+48. 
+49.     def __init__(
+50.         self,
+51.         msg=None,
+52.         data=None,
+53.         filename=None,
+54.         password=None,
+55.         key=None,
+56.         file_obj=None,
+57.     ):
+58.         self.key = None
+59.         self.public_blob = None
+60.         if file_obj is not None:
+61.             self._from_private_key(file_obj, password)
+62.             return
+63.         if filename is not None:
+64.             self._from_private_key_file(filename, password)
+65.             return
+66.         if (msg is None) and (data is not None):
+67.             msg = Message(data)
+68.         if key is not None:
+69.             self.key = key
+70.         else:
+71.             self._check_type_and_load_cert(
+72.                 msg=msg,
+73.                 # NOTE: this does NOT change when using rsa2 signatures; it's
+74.                 # purely about key loading, not exchange or verification
+75.                 key_type=self.name,
+76.                 cert_type="ssh-rsa-cert-v01@openssh.com",
+77.             )
+78.             self.key = rsa.RSAPublicNumbers(
+79.                 e=msg.get_mpint(), n=msg.get_mpint()
+80.             ).public_key(default_backend())
+81. 
+82.     @classmethod
+83.     def identifiers(cls):
+84.         return list(cls.HASHES.keys())
+85. 
+86.     @property
+87.     def size(self):
+88.         return self.key.key_size
+89. 
+90.     @property
+91.     def public_numbers(self):
+92.         if isinstance(self.key, rsa.RSAPrivateKey):
+93.             return self.key.private_numbers().public_numbers
+94.         else:
+95.             return self.key.public_numbers()
+96. 
+97.     def asbytes(self):
+98.         m = Message()
+99.         m.add_string(self.name)
+100.         m.add_mpint(self.public_numbers.e)
+101.         m.add_mpint(self.public_numbers.n)
+102.         return m.asbytes()
+103. 
+104.     def __str__(self):
+105.         # NOTE: see #853 to explain some legacy behavior.
+106.         # TODO 4.0: replace with a nice clean fingerprint display or something
+107.         return self.asbytes().decode("utf8", errors="ignore")
+108. 
+109.     @property
+110.     def _fields(self):
+111.         return (self.get_name(), self.public_numbers.e, self.public_numbers.n)
+112. 
+113.     def get_name(self):
+114.         return self.name
+115. 
+116.     def get_bits(self):
+117.         return self.size
+118. 
+119.     def can_sign(self):
+120.         return isinstance(self.key, rsa.RSAPrivateKey)
+121. 
+122.     def sign_ssh_data(self, data, algorithm=None):
+123.         if algorithm is None:
+124.             algorithm = self.name
+125.         sig = self.key.sign(
+126.             data,
+127.             padding=padding.PKCS1v15(),
+128.             # HASHES being just a map from long identifier to either SHA1 or
+129.             # SHA256 - cert'ness is not truly relevant for hash selection.
+130.             algorithm=self.HASHES[algorithm](),
+131.         )
+132.         m = Message()
+133.         # Preserve the full algorithm name (including any cert suffix) so
+134.         # the signature algorithm matches what was negotiated with the server.
+135.         m.add_string(algorithm)
+136.         m.add_string(sig)
+137.         return m
+138. 
+139.     def verify_ssh_sig(self, data, msg):
+140.         sig_algorithm = msg.get_text()
+141.         if sig_algorithm not in self.HASHES:
+142.             return False
+143.         key = self.key
+144.         if isinstance(key, rsa.RSAPrivateKey):
+145.             key = key.public_key()
+146. 
+147.         # NOTE: pad received signature with leading zeros, key.verify()
+148.         # expects a signature of key size (e.g. PuTTY doesn't pad)
+149.         sign = msg.get_binary()
+150.         diff = key.key_size - len(sign) * 8
+151.         if diff > 0:
+152.             sign = b"\x00" * ((diff + 7) // 8) + sign
+153. 
+154.         try:
+155.             key.verify(
+156.                 sign, data, padding.PKCS1v15(), self.HASHES[sig_algorithm]()
+157.             )
+158.         except InvalidSignature:
+159.             return False
+160.         else:
+161.             return True
+162. 
+163.     def write_private_key_file(self, filename, password=None):
+164.         self._write_private_key_file(
+165.             filename,
+166.             self.key,
+167.             serialization.PrivateFormat.TraditionalOpenSSL,
+168.             password=password,
+169.         )
+170. 
+171.     def write_private_key(self, file_obj, password=None):
+172.         self._write_private_key(
+173.             file_obj,
+174.             self.key,
+175.             serialization.PrivateFormat.TraditionalOpenSSL,
+176.             password=password,
+177.         )
+178. 
+179.     @staticmethod
+180.     def generate(bits, progress_func=None):
+181.         """
+182.         Generate a new private RSA key.  This factory function can be used to
+183.         generate a new host key or authentication key.
+184. 
+185.         :param int bits: number of bits the generated key should be.
+186.         :param progress_func: Unused
+187.         :return: new `.RSAKey` private key
+188.         """
+189.         key = rsa.generate_private_key(
+190.             public_exponent=65537, key_size=bits, backend=default_backend()
+191.         )
+192.         return RSAKey(key=key)
+193. 
+194.     # ...internals...
+195. 
+196.     def _from_private_key_file(self, filename, password):
+197.         data = self._read_private_key_file("RSA", filename, password)
+198.         self._decode_key(data)
+199. 
+200.     def _from_private_key(self, file_obj, password):
+201.         data = self._read_private_key("RSA", file_obj, password)
+202.         self._decode_key(data)
+203. 
+204.     def _decode_key(self, data):
+205.         pkformat, data = data
+206.         if pkformat == self._PRIVATE_KEY_FORMAT_ORIGINAL:
+207.             try:
+208.                 key = serialization.load_der_private_key(
+209.                     data, password=None, backend=default_backend()
+210.                 )
+211.             except (ValueError, TypeError, UnsupportedAlgorithm) as e:
+212.                 raise SSHException(str(e))
+213.         elif pkformat == self._PRIVATE_KEY_FORMAT_OPENSSH:
+214.             n, e, d, iqmp, p, q = self._uint32_cstruct_unpack(data, "iiiiii")
+215.             public_numbers = rsa.RSAPublicNumbers(e=e, n=n)
+216.             key = rsa.RSAPrivateNumbers(
+217.                 p=p,
+218.                 q=q,
+219.                 d=d,
+220.                 dmp1=d % (p - 1),
+221.                 dmq1=d % (q - 1),
+222.                 iqmp=iqmp,
+223.                 public_numbers=public_numbers,
+224.             ).private_key(default_backend())
+225.         else:
+226.             self._got_bad_key_format_id(pkformat)
+227.         assert isinstance(key, rsa.RSAPrivateKey)
+228.         self.key = key
+229.
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 36s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py.**
+
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py (lines 1-320)
+
+<details>
+<summary>320 lines</summary>
+
+```
+1. # Copyright (C) 2003-2007  Robey Pointer <robeypointer@gmail.com>
+2. #
+3. # This file is part of paramiko.
+4. #
+5. # Paramiko is free software; you can redistribute it and/or modify it under the
+6. # terms of the GNU Lesser General Public License as published by the Free
+7. # Software Foundation; either version 2.1 of the License, or (at your option)
+8. # any later version.
+9. #
+10. # Paramiko is distributed in the hope that it will be useful, but WITHOUT ANY
+11. # WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+12. # A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more
+13. # details.
+14. #
+15. # You should have received a copy of the GNU Lesser General Public License
+16. # along with Paramiko; if not, write to the Free Software Foundation, Inc.,
+17. # 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA.
+18. 
+19. """
+20. Common API for all public keys.
+21. """
+22. 
+23. import base64
+24. from base64 import encodebytes, decodebytes
+25. from binascii import unhexlify
+26. import os
+27. from pathlib import Path
+28. from hashlib import md5, sha256
+29. import re
+30. import struct
+31. 
+32. import bcrypt
+33. 
+34. from cryptography.hazmat.backends import default_backend
+35. from cryptography.hazmat.primitives import padding, serialization
+36. from cryptography.hazmat.primitives.ciphers import algorithms, modes, Cipher
+37. from cryptography.hazmat.primitives import asymmetric
+38. 
+39. from paramiko import util
+40. from paramiko.util import u, b
+41. from paramiko.common import o600
+42. from paramiko.ssh_exception import SSHException, PasswordRequiredException
+43. from paramiko.message import Message
+44. 
+45. 
+46. # TripleDES is moving from `cryptography.hazmat.primitives.ciphers.algorithms`
+47. # in cryptography>=43.0.0 to `cryptography.hazmat.decrepit.ciphers.algorithms`
+48. # It will be removed from `cryptography.hazmat.primitives.ciphers.algorithms`
+49. # in cryptography==48.0.0.
+50. #
+51. # Source References:
+52. # - https://github.com/pyca/cryptography/commit/722a6393e61b3ac
+53. # - https://github.com/pyca/cryptography/pull/11407/files
+54. try:
+55.     from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
+56. except ImportError:
+57.     from cryptography.hazmat.primitives.ciphers.algorithms import TripleDES
+58. 
+59. 
+60. OPENSSH_AUTH_MAGIC = b"openssh-key-v1\x00"
+61. 
+62. 
+63. def _unpad_openssh(data):
+64.     # At the moment, this is only used for unpadding private keys on disk. This
+65.     # really ought to be made constant time (possibly by upstreaming this logic
+66.     # into pyca/cryptography).
+67.     padding_length = data[-1]
+68.     if 0x20 <= padding_length < 0x7F:
+69.         return data  # no padding, last byte part comment (printable ascii)
+70.     if padding_length > 15:
+71.         raise SSHException("Invalid key")
+72.     for i in range(padding_length):
+73.         if data[i - padding_length] != i + 1:
+74.             raise SSHException("Invalid key")
+75.     return data[:-padding_length]
+76. 
+77. 
+78. class UnknownKeyType(Exception):
+79.     """
+80.     An unknown public/private key algorithm was attempted to be read.
+81.     """
+82. 
+83.     def __init__(self, key_type=None, key_bytes=None):
+84.         self.key_type = key_type
+85.         self.key_bytes = key_bytes
+86. 
+87.     def __str__(self):
+88.         return f"UnknownKeyType(type={self.key_type!r}, bytes=<{len(self.key_bytes)}>)"  # noqa
+89. 
+90. 
+91. class PKey:
+92.     """
+93.     Base class for public keys.
+94. 
+95.     Also includes some "meta" level convenience constructors such as
+96.     `.from_type_string`.
+97.     """
+98. 
+99.     # known encryption types for private key files:
+100.     _CIPHER_TABLE = {
+101.         "AES-128-CBC": {
+102.             "cipher": algorithms.AES,
+103.             "keysize": 16,
+104.             "blocksize": 16,
+105.             "mode": modes.CBC,
+106.         },
+107.         "AES-256-CBC": {
+108.             "cipher": algorithms.AES,
+109.             "keysize": 32,
+110.             "blocksize": 16,
+111.             "mode": modes.CBC,
+112.         },
+113.         "DES-EDE3-CBC": {
+114.             "cipher": TripleDES,
+115.             "keysize": 24,
+116.             "blocksize": 8,
+117.             "mode": modes.CBC,
+118.         },
+119.     }
+120.     _PRIVATE_KEY_FORMAT_ORIGINAL = 1
+121.     _PRIVATE_KEY_FORMAT_OPENSSH = 2
+122.     BEGIN_TAG = re.compile(r"^-{5}BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-{5}\s*$")
+123.     END_TAG = re.compile(r"^-{5}END (RSA|EC|OPENSSH) PRIVATE KEY-{5}\s*$")
+124. 
+125.     @staticmethod
+126.     def from_path(path, passphrase=None):
+127.         """
+128.         Attempt to instantiate appropriate key subclass from given file path.
+129. 
+130.         :param Path path: The path to load (may also be a `str`).
+131. 
+132.         :returns:
+133.             A `PKey` subclass instance.
+134. 
+135.         :raises:
+136.             `UnknownKeyType`, if our crypto backend doesn't know this key type.
+137. 
+138.         .. versionadded:: 3.2
+139.         """
+140.         # TODO: make sure sphinx is reading Path right in param list...
+141. 
+142.         # Lazy import to avoid circular import issues
+143.         from paramiko import RSAKey, Ed25519Key, ECDSAKey
+144. 
+145.         # Normalize to string, as cert suffix isn't quite an extension, so
+146.         # pathlib isn't useful for this.
+147.         path = str(path)
+148. 
+149.         # Sort out cert vs key, i.e. it is 'legal' to hand this kind of API
+150.         # /either/ the key /or/ the cert, when there is a key/cert pair.
+151.         cert_suffix = "-cert.pub"
+152.         if str(path).endswith(cert_suffix):
+153.             key_path = path[: -len(cert_suffix)]
+154.             cert_path = path
+155.         else:
+156.             key_path = path
+157.             cert_path = path + cert_suffix
+158. 
+159.         key_path = Path(key_path).expanduser()
+160.         cert_path = Path(cert_path).expanduser()
+161. 
+162.         data = key_path.read_bytes()
+163.         # Like OpenSSH, try modern/OpenSSH-specific key load first
+164.         try:
+165.             loaded = serialization.load_ssh_private_key(
+166.                 data=data, password=passphrase
+167.             )
+168.         # Then fall back to assuming legacy PEM type
+169.         except ValueError:
+170.             loaded = serialization.load_pem_private_key(
+171.                 data=data, password=passphrase
+172.             )
+173.         # TODO Python 3.10: match statement? (NOTE: we cannot use a dict
+174.         # because the results from the loader are literal backend, eg openssl,
+175.         # private classes, so isinstance tests work but exact 'x class is y'
+176.         # tests will not work)
+177.         # TODO: leverage already-parsed/math'd obj to avoid duplicate cpu
+178.         # cycles? seemingly requires most of our key subclasses to be rewritten
+179.         # to be cryptography-object-forward. this is still likely faster than
+180.         # the old SSHClient code that just tried instantiating every class!
+181.         key_class = None
+182.         if isinstance(loaded, asymmetric.rsa.RSAPrivateKey):
+183.             key_class = RSAKey
+184.         elif isinstance(loaded, asymmetric.ed25519.Ed25519PrivateKey):
+185.             key_class = Ed25519Key
+186.         elif isinstance(loaded, asymmetric.ec.EllipticCurvePrivateKey):
+187.             key_class = ECDSAKey
+188.         else:
+189.             raise UnknownKeyType(key_bytes=data, key_type=loaded.__class__)
+190.         with key_path.open() as fd:
+191.             key = key_class.from_private_key(fd, password=passphrase)
+192.         if cert_path.exists():
+193.             # load_certificate can take Message, path-str, or value-str
+194.             key.load_certificate(str(cert_path))
+195.         return key
+196. 
+197.     @staticmethod
+198.     def from_type_string(key_type, key_bytes):
+199.         """
+200.         Given type `str` & raw `bytes`, return a `PKey` subclass instance.
+201. 
+202.         For example, ``PKey.from_type_string("ssh-ed25519", <public bytes>)``
+203.         will (if successful) return a new `.Ed25519Key`.
+204. 
+205.         :param str key_type:
+206.             The key type, eg ``"ssh-ed25519"``.
+207.         :param bytes key_bytes:
+208.             The raw byte data forming the key material, as expected by
+209.             subclasses' ``data`` parameter.
+210. 
+211.         :returns:
+212.             A `PKey` subclass instance.
+213. 
+214.         :raises:
+215.             `UnknownKeyType`, if no registered classes knew about this type.
+216. 
+217.         .. versionadded:: 3.2
+218.         """
+219.         from paramiko import key_classes
+220. 
+221.         for key_class in key_classes:
+222.             if key_type in key_class.identifiers():
+223.                 # TODO: needs to passthru things like passphrase
+224.                 return key_class(data=key_bytes)
+225.         raise UnknownKeyType(key_type=key_type, key_bytes=key_bytes)
+226. 
+227.     @classmethod
+228.     def identifiers(cls):
+229.         """
+230.         returns an iterable of key format/name strings this class can handle.
+231. 
+232.         Most classes only have a single identifier, and thus this default
+233.         implementation suffices; see `.ECDSAKey` for one example of an
+234.         override.
+235.         """
+236.         return [cls.name]
+237. 
+238.     # TODO 4.0: make this and subclasses consistent, some of our own
+239.     # classmethods even assume kwargs we don't define!
+240.     # TODO 4.0: prob also raise NotImplementedError instead of pass'ing; the
+241.     # contract is pretty obviously that you need to handle msg/data/filename
+242.     # appropriately. (If 'pass' is a concession to testing, see about doing the
+243.     # work to fix the tests instead)
+244.     def __init__(self, msg=None, data=None):
+245.         """
+246.         Create a new instance of this public key type.  If ``msg`` is given,
+247.         the key's public part(s) will be filled in from the message.  If
+248.         ``data`` is given, the key's public part(s) will be filled in from
+249.         the string.
+250. 
+251.         :param .Message msg:
+252.             an optional SSH `.Message` containing a public key of this type.
+253.         :param bytes data:
+254.             optional, the bytes of a public key of this type
+255. 
+256.         :raises: `.SSHException` --
+257.             if a key cannot be created from the ``data`` or ``msg`` given, or
+258.             no key was passed in.
+259.         """
+260.         pass
+261. 
+262.     # TODO: arguably this might want to be __str__ instead? ehh
+263.     # TODO: ditto the interplay between showing class name (currently we just
+264.     # say PKey writ large) and algorithm (usually == class name, but not
+265.     # always, also sometimes shows certificate-ness)
+266.     # TODO: if we do change it, we also want to tweak eg AgentKey, as it
+267.     # currently displays agent-ness with a suffix
+268.     def __repr__(self):
+269.         comment = ""
+270.         # Works for AgentKey, may work for others?
+271.         if hasattr(self, "comment") and self.comment:
+272.             comment = f", comment={self.comment!r}"
+273.         return f"PKey(alg={self.algorithm_name}, bits={self.get_bits()}, fp={self.fingerprint}{comment})"  # noqa
+274. 
+275.     # TODO 4.0: just merge into __bytes__ (everywhere)
+276.     def asbytes(self):
+277.         """
+278.         Return a string of an SSH `.Message` made up of the public part(s) of
+279.         this key.  This string is suitable for passing to `__init__` to
+280.         re-create the key object later.
+281.         """
+282.         return bytes()
+283. 
+284.     def __bytes__(self):
+285.         return self.asbytes()
+286. 
+287.     def __eq__(self, other):
+288.         return isinstance(other, PKey) and self._fields == other._fields
+289. 
+290.     def __hash__(self):
+291.         return hash(self._fields)
+292. 
+293.     @property
+294.     def _fields(self):
+295.         raise NotImplementedError
+296. 
+297.     def get_name(self):
+298.         """
+299.         Return the name of this private key implementation.
+300. 
+301.         :return:
+302.             name of this private key type, in SSH terminology, as a `str` (for
+303.             example, ``"ssh-rsa"``).
+304.         """
+305.         return ""
+306. 
+307.     @property
+308.     def algorithm_name(self):
+309.         """
+310.         Return the key algorithm identifier for this key.
+311. 
+312.         Similar to `get_name`, but aimed at pure algorithm name instead of SSH
+313.         protocol field value.
+314.         """
+315.         # Nuke the leading 'ssh-'
+316.         # TODO in Python 3.9: use .removeprefix()
+317.         name = self.get_name().replace("ssh-", "")
+318.         # Trim any cert suffix (but leave the -cert, as OpenSSH does)
+319.         cert_tail = "-cert-v01@openssh.com"
+320.         if cert_tail in name:
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 45s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py.**
+
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py (lines 307-380)
+
+<details>
+<summary>74 lines</summary>
+
+```
+307.     @property
+308.     def algorithm_name(self):
+309.         """
+310.         Return the key algorithm identifier for this key.
+311. 
+312.         Similar to `get_name`, but aimed at pure algorithm name instead of SSH
+313.         protocol field value.
+314.         """
+315.         # Nuke the leading 'ssh-'
+316.         # TODO in Python 3.9: use .removeprefix()
+317.         name = self.get_name().replace("ssh-", "")
+318.         # Trim any cert suffix (but leave the -cert, as OpenSSH does)
+319.         cert_tail = "-cert-v01@openssh.com"
+320.         if cert_tail in name:
+321.             name = name.replace(cert_tail, "-cert")
+322.         # Nuke any eg ECDSA suffix, OpenSSH does basically this too.
+323.         else:
+324.             name = name.split("-")[0]
+325.         return name.upper()
+326. 
+327.     def get_bits(self):
+328.         """
+329.         Return the number of significant bits in this key.  This is useful
+330.         for judging the relative security of a key.
+331. 
+332.         :return: bits in the key (as an `int`)
+333.         """
+334.         # TODO 4.0: raise NotImplementedError, 0 is unlikely to ever be
+335.         # _correct_ and nothing in the critical path seems to use this.
+336.         return 0
+337. 
+338.     def can_sign(self):
+339.         """
+340.         Return ``True`` if this key has the private part necessary for signing
+341.         data.
+342.         """
+343.         return False
+344. 
+345.     def get_fingerprint(self):
+346.         """
+347.         Return an MD5 fingerprint of the public part of this key.  Nothing
+348.         secret is revealed.
+349. 
+350.         :return:
+351.             a 16-byte `string <str>` (binary) of the MD5 fingerprint, in SSH
+352.             format.
+353.         """
+354.         return md5(self.asbytes()).digest()
+355. 
+356.     @property
+357.     def fingerprint(self):
+358.         """
+359.         Modern fingerprint property designed to be comparable to OpenSSH.
+360. 
+361.         Currently only does SHA256 (the OpenSSH default).
+362. 
+363.         .. versionadded:: 3.2
+364.         """
+365.         hashy = sha256(bytes(self))
+366.         hash_name = hashy.name.upper()
+367.         b64ed = encodebytes(hashy.digest())
+368.         cleaned = u(b64ed).strip().rstrip("=")  # yes, OpenSSH does this too!
+369.         return f"{hash_name}:{cleaned}"
+370. 
+371.     def get_base64(self):
+372.         """
+373.         Return a base64 string containing the public part of this key.  Nothing
+374.         secret is revealed.  This format is compatible with that used to store
+375.         public key files or recognized host keys.
+376. 
+377.         :return: a base64 `string <str>` containing the public part of the key.
+378.         """
+379.         return u(encodebytes(self.asbytes())).replace("\n", "")
+380.
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 45s</sub>
+
+### ✅ `rg`
+
+**sign_ssh_data\(|verify_ssh_sig\(|algorithm_name|get_name\(|public_blob\.key_type|key_type.*cert**
+
+"sign_ssh_data\(|verify_ssh_sig\(|algorithm_name|get_name\(|public_blob\.key_type|key_type.*cert" in *.py (paramiko)
+
+<details>
+<summary>69 matches</summary>
+
+```
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ed25519key.py:185:        return (self.get_name(), v)
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ed25519key.py:188:    def get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ed25519key.py:197:    def sign_ssh_data(self, data, algorithm=None):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ed25519key.py:203:    def verify_ssh_sig(self, data, msg):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/sftp_server.py:132:                super()._log(level, "[chan " + self.sock.get_name() + "] " + m)
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/sftp_server.py:134:            super()._log(level, "[chan " + self.sock.get_name() + "] " + msg)
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/sftp_server.py:251:            self.folder_table[handle._get_name()] = handle
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/sftp_server.py:253:            self.file_table[handle._get_name()] = handle
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/sftp_server.py:254:        self._response(request_number, CMD_HANDLE, handle._get_name())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/channel.py:532:    def get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:853:        self.server_key_dict[key.get_name()] = key
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:1407:                self._preferred_keys = [hostkey.get_name()]
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:1423:                key.get_name() != hostkey.get_name()
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:1430:                        hostkey.get_name(), repr(hostkey.asbytes())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:1436:                        key.get_name(), repr(key.asbytes())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:1441:                DEBUG, "Host key verified ({})".format(hostkey.get_name())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/transport.py:2042:        if not key.verify_ssh_sig(self.H, Message(sig)):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/sftp_client.py:185:                *([self.sock.get_name()] + list(args))
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:219:            return key.public_blob.key_type, key.public_blob.key_blob
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:221:            return key.get_name(), key
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:323:        if key_type.endswith("-cert-v01@openssh.com") and re.search(
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:374:        if key_type.endswith("-cert-v01@openssh.com"):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:404:                sig = self.private_key.sign_ssh_data(blob, algorithm)
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:580:                if not key.verify_ssh_sig(blob, sig):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:1170:            m.add_string(key.sign_ssh_data(blob, algorithm))
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:1206:        noncert_key_type = key_type.replace("-cert-v01@openssh.com", "")
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:1207:        if key_type in my_algos or noncert_key_type in my_algos:
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py:1208:            actual = key_type if key_type in my_algos else noncert_key_type
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py:111:        return (self.get_name(), self.public_numbers.e, self.public_numbers.n)
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py:113:    def get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py:122:    def sign_ssh_data(self, data, algorithm=None):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py:139:    def verify_ssh_sig(self, data, msg):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/kex_gss.py:685:    def get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:463:                our_key = our_server_keys.get(server_key.get_name())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:864:        client._host_keys.add(hostname, key.get_name(), key)
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:870:                key.get_name(), hostname, hexlify(key.get_fingerprint())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:885:                key.get_name(), hostname, hexlify(key.get_fingerprint())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/client.py:902:                key.get_name(), hostname, hexlify(key.get_fingerprint())
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/kex_curve25519.py:92:        sig = self.transport.get_server_key().sign_ssh_data(
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/kex_group1.py:145:        sig = self.transport.get_server_key().sign_ssh_data(
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:69:            if (hostname in e.hostnames) and (e.key.get_name() == keytype):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:151:                    if e.key.get_name() == key:
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:159:                    if e.key.get_name() == key:
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:167:                    if e.key.get_name() == key:
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:179:                    e.key.get_name()
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:221:        host_key = k.get(key.get_name(), None)
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:263:                if (hostname in e.hostnames) and e.key.get_name() == key_type:
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/hostkeys.py:378:                self.key.get_name(),
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/kex_ecdh_nist.py:93:        sig = self.transport.get_server_key().sign_ssh_data(
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/kex_gex.py:242:        sig = self.transport.get_server_key().sign_ssh_data(
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/agent.py:462:    def get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/agent.py:481:        fallback = [self.get_name(), self.blob]
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/agent.py:484:    def sign_ssh_data(self, data, algorithm=None):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/sftp_handle.py:189:    def _get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:273:        return f"PKey(alg={self.algorithm_name}, bits={self.get_bits()}, fp={self.fingerprint}{comment})"  # noqa
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:297:    def get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:308:    def algorithm_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:317:        name = self.get_name().replace("ssh-", "")
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:381:    def sign_ssh_data(self, data, algorithm=None):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:398:    def verify_ssh_sig(self, data, msg):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:784:    def _check_type_and_load_cert(self, msg, key_type, cert_type):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:859:        if not blob.key_type.startswith(self.get_name()):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/pkey.py:861:            raise ValueError(err.format(blob.key_type, self.get_name()))
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py:137:            # spit out our get_name(), which relies on this.
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py:154:                msg=msg, key_type=key_types, cert_type=cert_types
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py:206:            self.get_name(),
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py:211:    def get_name(self):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py:220:    def sign_ssh_data(self, data, algorithm=None):
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py:230:    def verify_ssh_sig(self, data, msg):
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 50s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py.**
+
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/auth_handler.py (lines 300-430)
+
+<details>
+<summary>131 lines</summary>
+
+```
+300.         self._log(DEBUG, msg.format(pubkey_algo))
+301.         self._log(
+302.             DEBUG,
+303.             "NOTE: you may use the 'disabled_algorithms' SSHClient/Transport init kwarg to disable that or other algorithms if your server does not support them!",  # noqa
+304.         )
+305.         return pubkey_algo
+306. 
+307.     def _finalize_pubkey_algorithm(self, key_type):
+308.         # Short-circuit for non-RSA keys
+309.         if "rsa" not in key_type:
+310.             return key_type
+311.         self._log(
+312.             DEBUG,
+313.             "Finalizing pubkey algorithm for key of type {!r}".format(
+314.                 key_type
+315.             ),
+316.         )
+317.         # NOTE re #2017: When the key is an RSA cert and the remote server is
+318.         # OpenSSH 7.7 or earlier, always use ssh-rsa-cert-v01@openssh.com.
+319.         # Those versions of the server won't support rsa-sha2 family sig algos
+320.         # for certs specifically, and in tandem with various server bugs
+321.         # regarding server-sig-algs, it's impossible to fit this into the rest
+322.         # of the logic here.
+323.         if key_type.endswith("-cert-v01@openssh.com") and re.search(
+324.             r"-OpenSSH_(?:[1-6]|7\.[0-7])", self.transport.remote_version
+325.         ):
+326.             pubkey_algo = "ssh-rsa-cert-v01@openssh.com"
+327.             self.transport._agreed_pubkey_algorithm = pubkey_algo
+328.             self._log(DEBUG, "OpenSSH<7.8 + RSA cert = forcing ssh-rsa!")
+329.             self._log(
+330.                 DEBUG, "Agreed upon {!r} pubkey algorithm".format(pubkey_algo)
+331.             )
+332.             return pubkey_algo
+333.         # Normal attempts to handshake follow from here.
+334.         # Only consider RSA algos from our list, lest we agree on another!
+335.         my_algos = [x for x in self.transport.preferred_pubkeys if "rsa" in x]
+336.         self._log(DEBUG, "Our pubkey algorithm list: {}".format(my_algos))
+337.         # Short-circuit negatively if user disabled all RSA algos (heh)
+338.         if not my_algos:
+339.             raise SSHException(
+340.                 "An RSA key was specified, but no RSA pubkey algorithms are configured!"  # noqa
+341.             )
+342.         # Check for server-sig-algs if supported & sent
+343.         server_algo_str = u(
+344.             self.transport.server_extensions.get("server-sig-algs", b(""))
+345.         )
+346.         pubkey_algo = None
+347.         # Prefer to match against server-sig-algs
+348.         if server_algo_str:
+349.             server_algos = server_algo_str.split(",")
+350.             self._log(
+351.                 DEBUG, "Server-side algorithm list: {}".format(server_algos)
+352.             )
+353.             # Only use algos from our list that the server likes, in our own
+354.             # preference order. (NOTE: purposefully using same style as in
+355.             # Transport...expect to refactor later)
+356.             agreement = list(filter(server_algos.__contains__, my_algos))
+357.             if agreement:
+358.                 pubkey_algo = agreement[0]
+359.                 self._log(
+360.                     DEBUG,
+361.                     "Agreed upon {!r} pubkey algorithm".format(pubkey_algo),
+362.                 )
+363.             else:
+364.                 self._log(DEBUG, "No common pubkey algorithms exist! Dying.")
+365.                 # TODO: MAY want to use IncompatiblePeer again here but that's
+366.                 # technically for initial key exchange, not pubkey auth.
+367.                 err = "Unable to agree on a pubkey algorithm for signing a {!r} key!"  # noqa
+368.                 raise AuthenticationException(err.format(key_type))
+369.         # Fallback to something based purely on the key & our configuration
+370.         else:
+371.             pubkey_algo = self._choose_fallback_pubkey_algorithm(
+372.                 key_type, my_algos
+373.             )
+374.         if key_type.endswith("-cert-v01@openssh.com"):
+375.             pubkey_algo += "-cert-v01@openssh.com"
+376.         self.transport._agreed_pubkey_algorithm = pubkey_algo
+377.         return pubkey_algo
+378. 
+379.     def _parse_service_accept(self, m):
+380.         service = m.get_text()
+381.         if service == "ssh-userauth":
+382.             self._log(DEBUG, "userauth is OK")
+383.             m = Message()
+384.             m.add_byte(cMSG_USERAUTH_REQUEST)
+385.             m.add_string(self.username)
+386.             m.add_string("ssh-connection")
+387.             m.add_string(self.auth_method)
+388.             if self.auth_method == "password":
+389.                 m.add_boolean(False)
+390.                 password = b(self.password)
+391.                 m.add_string(password)
+392.             elif self.auth_method == "publickey":
+393.                 m.add_boolean(True)
+394.                 key_type, bits = self._get_key_type_and_bits(self.private_key)
+395.                 algorithm = self._finalize_pubkey_algorithm(key_type)
+396.                 m.add_string(algorithm)
+397.                 m.add_string(bits)
+398.                 blob = self._get_session_blob(
+399.                     self.private_key,
+400.                     "ssh-connection",
+401.                     self.username,
+402.                     algorithm,
+403.                 )
+404.                 sig = self.private_key.sign_ssh_data(blob, algorithm)
+405.                 m.add_string(sig)
+406.             elif self.auth_method == "keyboard-interactive":
+407.                 m.add_string("")
+408.                 m.add_string(self.submethods)
+409.             elif self.auth_method == "gssapi-with-mic":
+410.                 sshgss = GSSAuth(self.auth_method, self.gss_deleg_creds)
+411.                 self._gss_ctxt = sshgss
+412.                 self._gss_mech = None
+413.                 m.add_bytes(sshgss.ssh_gss_oids())
+414.                 # Swap in a GSSAPI-aware client handler so subsequent
+415.                 # messages are routed through the transport dispatch loop
+416.                 # instead of reading directly from the packetizer.
+417.                 self.transport.auth_handler = GssapiWithMicClientHandler(
+418.                     self, sshgss
+419.                 )
+420.                 self.transport._send_message(m)
+421.                 return
+422.             elif (
+423.                 self.auth_method == "gssapi-keyex"
+424.                 and self.transport.gss_kex_used
+425.             ):
+426.                 kexgss = self.transport.kexgss_ctxt
+427.                 kexgss.set_username(self.username)
+428.                 mic_token = kexgss.ssh_get_mic(self.transport.session_id)
+429.                 m.add_string(mic_token)
+430.             elif self.auth_method == "none":
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 50s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/agent.py.**
+
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/agent.py (lines 450-540)
+
+<details>
+<summary>49 lines</summary>
+
+```
+450.         except UnknownKeyType:
+451.             # Log, but don't explode, since inner_key is a best-effort thing.
+452.             err = "Unable to derive inner_key for agent key of type {!r}"
+453.             self.log(DEBUG, err.format(self.name))
+454. 
+455.     def log(self, *args, **kwargs):
+456.         return self._logger.log(*args, **kwargs)
+457. 
+458.     def asbytes(self):
+459.         # Prefer inner_key.asbytes, since that will differ for eg RSA-CERT
+460.         return self.inner_key.asbytes() if self.inner_key else self.blob
+461. 
+462.     def get_name(self):
+463.         return self.name
+464. 
+465.     def get_bits(self):
+466.         # Have to work around PKey's default get_bits being crap
+467.         if self.inner_key is not None:
+468.             return self.inner_key.get_bits()
+469.         return super().get_bits()
+470. 
+471.     def __getattr__(self, name):
+472.         """
+473.         Proxy any un-implemented methods/properties to the inner_key.
+474.         """
+475.         if self.inner_key is None:  # nothing to proxy to
+476.             raise AttributeError(name)
+477.         return getattr(self.inner_key, name)
+478. 
+479.     @property
+480.     def _fields(self):
+481.         fallback = [self.get_name(), self.blob]
+482.         return self.inner_key._fields if self.inner_key else fallback
+483. 
+484.     def sign_ssh_data(self, data, algorithm=None):
+485.         msg = Message()
+486.         msg.add_byte(cSSH2_AGENTC_SIGN_REQUEST)
+487.         # NOTE: this used to be just self.blob, which is not entirely right for
+488.         # RSA-CERT 'keys' - those end up always degrading to ssh-rsa type
+489.         # signatures, for reasons probably internal to OpenSSH's agent code,
+490.         # even if everything else wants SHA2 (including our flag map).
+491.         msg.add_string(self.asbytes())
+492.         msg.add_string(data)
+493.         msg.add_int(ALGORITHM_FLAG_MAP.get(algorithm, 0))
+494.         ptype, result = self.agent._send_message(msg)
+495.         if ptype != SSH2_AGENT_SIGN_RESPONSE:
+496.             raise SSHException("key cannot be used for signing")
+497.         return result.get_binary()
+498.
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 50s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ed25519key.py.**
+
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ed25519key.py (lines 188-220)
+
+<details>
+<summary>26 lines</summary>
+
+```
+188.     def get_name(self):
+189.         return self.name
+190. 
+191.     def get_bits(self):
+192.         return 256
+193. 
+194.     def can_sign(self):
+195.         return self.signing_key is not None
+196. 
+197.     def sign_ssh_data(self, data, algorithm=None):
+198.         m = Message()
+199.         m.add_string(self.name)
+200.         m.add_string(self.signing_key.sign(data).signature)
+201.         return m
+202. 
+203.     def verify_ssh_sig(self, data, msg):
+204.         if msg.get_text() != self.name:
+205.             return False
+206. 
+207.         try:
+208.             self.verifying_key.verify(data, msg.get_binary())
+209.         except nacl.exceptions.BadSignatureError:
+210.             return False
+211.         else:
+212.             return True
+213.
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 50s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py.**
+
+/tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/ecdsakey.py (lines 211-238)
+
+<details>
+<summary>28 lines</summary>
+
+```
+211.     def get_name(self):
+212.         return self.ecdsa_curve.key_format_identifier
+213. 
+214.     def get_bits(self):
+215.         return self.ecdsa_curve.key_length
+216. 
+217.     def can_sign(self):
+218.         return self.signing_key is not None
+219. 
+220.     def sign_ssh_data(self, data, algorithm=None):
+221.         ecdsa = ec.ECDSA(self.ecdsa_curve.hash_object())
+222.         sig = self.signing_key.sign(data, ecdsa)
+223.         r, s = decode_dss_signature(sig)
+224. 
+225.         m = Message()
+226.         m.add_string(self.ecdsa_curve.key_format_identifier)
+227.         m.add_string(self._sigencode(r, s))
+228.         return m
+229. 
+230.     def verify_ssh_sig(self, data, msg):
+231.         if msg.get_text() != self.ecdsa_curve.key_format_identifier:
+232.             return False
+233.         sig = msg.get_binary()
+234.         sigR, sigS = self._sigdecode(sig)
+235.         signature = encode_dss_signature(sigR, sigS)
+236. 
+237.         try:
+238.             self.verifying_key.verify(
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 1m 13s</sub>
+
+### 💬 Copilot
+
+I found the regression: RSA cert auth is negotiating the cert algorithm correctly, but the RSA signature packet itself now includes the `-cert-v01@openssh.com` suffix, which OpenSSH does not expect in the signature blob. I’m reverting just that wire-format part.
+
+---
+
+<sub>⏱️ 1m 13s</sub>
+
+### ✅ `apply_patch`
+
+<details>
+<summary>Arguments</summary>
+
+```json
+"*** Begin Patch\n*** Update File: /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py\n@@\n     def sign_ssh_data(self, data, algorithm=None):\n         if algorithm is None:\n             algorithm = self.name\n         sig = self.key.sign(\n             data,\n@@\n         )\n         m = Message()\n-        # Preserve the full algorithm name (including any cert suffix) so\n-        # the signature algorithm matches what was negotiated with the server.\n-        m.add_string(algorithm)\n+        m.add_string(algorithm.replace(\"-cert-v01@openssh.com\", \"\"))\n         m.add_string(sig)\n         return m\n*** End Patch\n"
+```
+
+</details>
+
+```
+Modified 1 file(s): /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo/paramiko/rsakey.py
+```
+
+
+---
+
+<sub>⏱️ 1m 21s</sub>
+
+### ✅ `bash`
+
+**Run targeted and pkey tests in container**
+
+$ docker exec bugbash-cfc45633 bash -lc 'cd /repo && python3 -m pytest tests/pkey.py::PKey_::load_certificate::rsa_public_cert_blobs -xvs && python3 -m pytest tests/pkey.py -q'
+
+<details>
+<summary>55 lines</summary>
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.9.25, pytest-8.4.2, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /repo
+configfile: pytest.ini
+plugins: xdist-3.8.0, relaxed-2.0.2
+collecting ... collected 1 item
+
+PKey 
+
+    load certificate
+
+        rsa public cert blobs
+
+============================== 1 passed in 0.02s ===============================
+
+PKey 
+
+    from type string
+
+        loads from type and bytes[rsa]
+
+    from path
+
+        loads from Path[rsa]
+    fingerprint[rsa]
+    algorithm name[rsa]
+
+    equality and hashing
+
+        same key is equal to itself[rsa]
+        same key same hash[rsa]
+        keys are not equal to other types[rsa]
+        loads from type and bytes[ed25519]
+        loads from Path[ed25519]
+    fingerprint[ed25519]
+    algorithm name[ed25519]
+        same key is equal to itself[ed25519]
+        same key same hash[ed25519]
+        keys are not equal to other types[ed25519]
+        loads from type and bytes[ecdsa-256]
+        loads from Path[ecdsa-256]
+    fingerprint[ecdsa-256]
+    algorithm name[ecdsa-256]
+        same key is equal to itself[ecdsa-256]
+        same key same hash[ecdsa-256]
+        keys are not equal to other types[ecdsa-256]
+        loads from str
+        expands user
+        raises UnknownKeyType for unknown types
+        leaves cryptography exceptions untouched
+
+        automatically loads certificates
+
+            existing cert loaded when given key path
+            can be given cert path instead
+            no cert load if no cert
+            excepts usefully if no key only cert
+
+    load certificate
+
+        rsa public cert blobs
+        loading cert of different type from key raises ValueError
+
+    identifiers classmethods
+
+        default is class name attribute
+        rsa is all combos of cert and sha type
+        ed25519 is protocol name
+        ecdsa is all curve names
+
+35 passed in 0.17s
+<exited with exit code 0>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 1m 25s</sub>
+
+### 💬 Copilot
+
+The fix is holding in the key-loading/signing coverage. I’m grabbing the final diff now so I can hand back the exact patch cleanly.
+
+---
+
+<sub>⏱️ 1m 26s</sub>
+
+### ✅ `bash`
+
+**Show final git diff**
+
+$ cd /tmp/bugbash_gen-case__paramiko__certificate-signature-preserva__api-contract__d0dd0c26_gpt-5.4_o87ak2al/repo && git --no-pager diff
+
+<details>
+<summary>15 lines</summary>
+
+```diff
+diff --git a/paramiko/rsakey.py b/paramiko/rsakey.py
+index b56d1d0..927fb33 100644
+--- a/paramiko/rsakey.py
++++ b/paramiko/rsakey.py
+@@ -130,9 +130,7 @@ class RSAKey(PKey):
+             algorithm=self.HASHES[algorithm](),
+         )
+         m = Message()
+-        # Preserve the full algorithm name (including any cert suffix) so
+-        # the signature algorithm matches what was negotiated with the server.
+-        m.add_string(algorithm)
++        m.add_string(algorithm.replace("-cert-v01@openssh.com", ""))
+         m.add_string(sig)
+         return m
+<exited with exit code 0>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 1m 41s</sub>
+
+### 💬 Copilot
+
+Fixed **RSA certificate authentication** by restoring the expected signature algorithm name in `paramiko/rsakey.py`.
+
+The regression was that RSA cert signatures were being emitted with the full cert algorithm name such as `rsa-sha2-256-cert-v01@openssh.com`. OpenSSH expects the **signature blob** to carry the non-cert RSA algorithm (`rsa-sha2-256` / `rsa-sha2-512` / `ssh-rsa`) even when the **authentication request** itself uses the cert key type. The patch now strips the `-cert-v01@openssh.com` suffix only when encoding the RSA signature packet, preserving the negotiated cert algorithm everywhere else.
+
+---
+
+<sub>Generated by [GitHub Copilot CLI](https://github.com/features/copilot/cli)</sub>
