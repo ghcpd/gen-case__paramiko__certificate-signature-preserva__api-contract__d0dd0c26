@@ -130,9 +130,11 @@ class RSAKey(PKey):
             algorithm=self.HASHES[algorithm](),
         )
         m = Message()
-        # Preserve the full algorithm name (including any cert suffix) so
-        # the signature algorithm matches what was negotiated with the server.
-        m.add_string(algorithm)
+        # Strip any cert suffix from the algorithm name; the signature
+        # must use the base algorithm (e.g. "rsa-sha2-256"), not the cert
+        # variant, per the SSH protocol spec.
+        sig_algorithm = algorithm.replace("-cert-v01@openssh.com", "")
+        m.add_string(sig_algorithm)
         m.add_string(sig)
         return m
 
